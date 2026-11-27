@@ -45,6 +45,9 @@ export type LeadImportKey =
     | 'email'
     | 'phone'
     | 'travelTime'
+    | 'city'
+    | 'budget'
+    | 'educationLevel'
     | 'country'
     | 'statusId'
     | 'priorityId'
@@ -66,6 +69,15 @@ const HEADER_ALIASES: Record<string, LeadImportKey> = {
     travel_time: 'travelTime',
     traveltime: 'travelTime',
     tiempo_de_viaje: 'travelTime',
+    city: 'city',
+    ciudad: 'city',
+    budget: 'budget',
+    presupuesto: 'budget',
+    presupuesto_usd: 'budget',
+    educationlevel: 'educationLevel',
+    education_level: 'educationLevel',
+    nivel_educativo: 'educationLevel',
+    nivel_de_formacion: 'educationLevel',
     country: 'country',
     pais: 'country',
     nacionalidad: 'country',
@@ -93,6 +105,9 @@ export const REQUIRED_COLUMNS: LeadImportKey[] = [
 ]
 
 export const OPTIONAL_COLUMNS: LeadImportKey[] = [
+    'city',
+    'budget',
+    'educationLevel',
     'country',
     'statusId',
     'priorityId',
@@ -132,6 +147,9 @@ export interface RawImportRow {
     email?: string
     phone?: string
     travelTime?: string
+    city?: string
+    budget?: string
+    educationLevel?: string
     country?: string
     statusId?: string
     priorityId?: string
@@ -147,6 +165,9 @@ export interface NormalizedLeadRow {
     email: string
     phone: string
     travelTime: string
+    city?: string
+    budget?: string
+    educationLevel?: string
     country?: string
     statusId?: number
     priorityId?: number
@@ -166,7 +187,7 @@ export interface ImportReviewResult {
 export type ImportDefaults = Partial<
     Pick<
         RawImportRow,
-        'statusId' | 'priorityId' | 'referralId' | 'assignedTo' | 'country'
+        'statusId' | 'priorityId' | 'referralId' | 'assignedTo' | 'country' | 'city' | 'budget' | 'educationLevel'
     >
 >
 
@@ -204,6 +225,9 @@ export function buildTemplateCsv(): string {
         'phone',
         'travelTime',
         'country',
+        'city',
+        'budget',
+        'educationLevel',
         'statusId',
         'priorityId',
         'referralCode',
@@ -215,6 +239,9 @@ export function buildTemplateCsv(): string {
         '+52 55 1234 5678',
         '0-3',
         'Costa Rica',
+        'San José',
+        '5000.00',
+        'Universitario',
         '1',
         '1',
         '',
@@ -236,6 +263,7 @@ export function buildTemplateCsv(): string {
         '# ' +
         countryValues +
         '\n' +
+        '# Optional: city, budget, educationLevel. Budget in USD, numbers only, up to 2 decimal places (e.g. 5000.00), no currency symbols or thousands separators.\n' +
         '# "statusId", "priorityId": database ids. "assignedTo": user id (admins). "referralCode": referral code.\n' +
         [
             header.map(toCsvCell).join(','),

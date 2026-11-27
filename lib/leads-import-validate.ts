@@ -103,6 +103,16 @@ export function validateImportRow(
         )
     }
 
+    const city = (raw.city || '').trim()
+    const educationLevel = (raw.educationLevel || '').trim()
+    const budget = String(raw.budget ?? '').trim()
+    for (const [label, value] of [['Ciudad', city], ['Nivel educativo', educationLevel]]) {
+        if (value.length > 250) errors.push(`${label}: máximo 250 caracteres`)
+    }
+    if (budget && (budget.length > 250 || !/^\d+(\.\d{1,2})?$/.test(budget) || !Number.isFinite(Number(budget)))) {
+        errors.push('El presupuesto debe ser un número no negativo en USD, con hasta 2 decimales, sin símbolos ni separadores de miles')
+    }
+
     const country = (raw.country || '').trim()
     if (country.length > 255) {
         errors.push('El país no puede superar 255 caracteres')
@@ -179,6 +189,9 @@ export function validateImportRow(
         phone,
         travelTime,
         country: country || undefined,
+        city: city || undefined,
+        budget: budget || undefined,
+        educationLevel: educationLevel || undefined,
         statusId,
         priorityId,
         referralId,

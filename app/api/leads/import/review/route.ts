@@ -40,6 +40,9 @@ export async function POST(request: Request) {
         priorityId: body?.defaultPriorityId,
         referralId: body?.defaultReferralId,
         assignedTo: body?.defaultAssignedTo,
+        city: body?.defaultCity,
+        budget: body?.defaultBudget,
+        educationLevel: body?.defaultEducationLevel,
         country: body?.defaultCountry
     }
     const mergedLeads = mergeDefaults(leads, defaults)

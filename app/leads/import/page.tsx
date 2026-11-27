@@ -19,6 +19,7 @@ import Papa from 'papaparse'
 import { toast } from 'sonner'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import {
     Card,
@@ -131,6 +132,9 @@ export default function ImportLeadsPage() {
     const [defaultReferralId, setDefaultReferralId] = useState('')
     const [defaultAssignedTo, setDefaultAssignedTo] = useState('')
     const [defaultCountry, setDefaultCountry] = useState('')
+    const [defaultCity, setDefaultCity] = useState('')
+    const [defaultBudget, setDefaultBudget] = useState('')
+    const [defaultEducationLevel, setDefaultEducationLevel] = useState('')
 
     const { data: statuses = [] } = useQuery({
         queryKey: ['statuses'],
@@ -198,6 +202,9 @@ export default function ImportLeadsPage() {
         setDefaultReferralId('')
         setDefaultAssignedTo('')
         setDefaultCountry('')
+        setDefaultCity('')
+        setDefaultBudget('')
+        setDefaultEducationLevel('')
 
         Papa.parse<Record<string, string>>(file, {
             header: true,
@@ -270,7 +277,10 @@ export default function ImportLeadsPage() {
                     defaultPriorityId: defaultPriorityId || undefined,
                     defaultReferralId: defaultReferralId || undefined,
                     defaultAssignedTo: defaultAssignedTo || undefined,
-                    defaultCountry: defaultCountry || undefined
+                    defaultCountry: defaultCountry || undefined,
+                    defaultCity: defaultCity || undefined,
+                    defaultBudget: defaultBudget || undefined,
+                    defaultEducationLevel: defaultEducationLevel || undefined
                 })
             })
             if (!res.ok) {
@@ -312,7 +322,10 @@ export default function ImportLeadsPage() {
                     defaultPriorityId: defaultPriorityId || undefined,
                     defaultReferralId: defaultReferralId || undefined,
                     defaultAssignedTo: defaultAssignedTo || undefined,
-                    defaultCountry: defaultCountry || undefined
+                    defaultCountry: defaultCountry || undefined,
+                    defaultCity: defaultCity || undefined,
+                    defaultBudget: defaultBudget || undefined,
+                    defaultEducationLevel: defaultEducationLevel || undefined
                 })
             })
             if (!res.ok) {
@@ -403,12 +416,15 @@ export default function ImportLeadsPage() {
                             <span className='font-medium text-foreground'>
                                 {REQUIRED_COLUMNS.join(', ')}
                             </span>
-                            . Opcionales: country, statusId, priorityId,
+                            . Opcionales: city (ciudad), budget (presupuesto en USD),
+                            educationLevel (nivel educativo), country, statusId, priorityId,
                             referralCode, assignedTo. El campo{' '}
                             <span className='font-medium text-foreground'>
                                 travelTime
                             </span>{' '}
-                            acepta: 0-3, 3-6, 6-12, 12-18 o 0.
+                            acepta: 0-3, 3-6, 6-12, 12-18 o 0. El presupuesto
+                            acepta números no negativos con hasta 2 decimales
+                            (ejemplo: 5000.00), sin símbolos ni separadores de miles.
                         </AlertDescription>
                         <div className='pt-2'>
                             <Button
@@ -495,6 +511,29 @@ export default function ImportLeadsPage() {
                                     Aplicar a todos los leads importados
                                 </span>
                                 <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+                                    <Field>
+                                        <FieldLabel htmlFor='default-city'>Ciudad (opcional)</FieldLabel>
+                                        <Input id='default-city' maxLength={250} value={defaultCity}
+                                            onChange={(e) => { setDefaultCity(e.target.value); setReviewData(null) }} />
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel htmlFor='default-budget'>Presupuesto (USD, opcional)</FieldLabel>
+                                        <Input id='default-budget' type='number' min='0' step='0.01' inputMode='decimal'
+                                            placeholder='5000.00' value={defaultBudget}
+                                            onKeyDown={(e) => { if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault() }}
+                                            onChange={(e) => {
+                                                const value = e.target.value
+                                                if (value === '' || /^\d+(\.\d{0,2})?$/.test(value)) {
+                                                    setDefaultBudget(value)
+                                                    setReviewData(null)
+                                                }
+                                            }} />
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel htmlFor='default-education'>Nivel educativo (opcional)</FieldLabel>
+                                        <Input id='default-education' maxLength={250} value={defaultEducationLevel}
+                                            onChange={(e) => { setDefaultEducationLevel(e.target.value); setReviewData(null) }} />
+                                    </Field>
                                     <Field>
                                         <FieldLabel htmlFor='default-status'>
                                             Estado
@@ -742,6 +781,9 @@ export default function ImportLeadsPage() {
                                             setDefaultReferralId('')
                                             setDefaultAssignedTo('')
                                             setDefaultCountry('')
+                                            setDefaultCity('')
+                                            setDefaultBudget('')
+                                            setDefaultEducationLevel('')
                                             if (fileInputRef.current)
                                                 fileInputRef.current.value = ''
                                         }}>
@@ -797,6 +839,9 @@ export default function ImportLeadsPage() {
                                                     <th className='px-3 py-2 font-medium'>
                                                         País
                                                     </th>
+                                                    <th className='px-3 py-2 font-medium'>Ciudad</th>
+                                                    <th className='px-3 py-2 font-medium'>Presupuesto (USD)</th>
+                                                    <th className='px-3 py-2 font-medium'>Nivel educativo</th>
                                                     <th className='px-3 py-2 font-medium'>
                                                         Estado
                                                     </th>
@@ -859,6 +904,15 @@ export default function ImportLeadsPage() {
                                                                         lead?.country ||
                                                                             '—'
                                                                     }
+                                                                </td>
+                                                                <td className='px-3 py-2'>
+                                                                    {lead?.city || '—'}
+                                                                </td>
+                                                                <td className='px-3 py-2'>
+                                                                    {lead?.budget ? `${lead.budget} USD` : '—'}
+                                                                </td>
+                                                                <td className='px-3 py-2'>
+                                                                    {lead?.educationLevel || '—'}
                                                                 </td>
                                                                 <td className='px-3 py-2'>
                                                                     {lead?.statusId

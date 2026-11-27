@@ -49,6 +49,9 @@ export async function POST(request: Request) {
         priorityId: body?.defaultPriorityId,
         referralId: body?.defaultReferralId,
         assignedTo: body?.defaultAssignedTo,
+        city: body?.defaultCity,
+        budget: body?.defaultBudget,
+        educationLevel: body?.defaultEducationLevel,
         country: body?.defaultCountry
     }
     const mergedLeads = mergeDefaults(leads, defaults)
@@ -127,6 +130,9 @@ export async function POST(request: Request) {
                             phone: lead.phone,
                             travelTime: lead.travelTime,
                             country: lead.country ?? null,
+                            city: lead.city ?? null,
+                            budget: lead.budget ?? null,
+                            educationLevel: lead.educationLevel ?? null,
                             statusId: lead.statusId ?? 1,
                             priorityId: lead.priorityId ?? 1,
                             referralId: lead.referralId ?? null,
@@ -153,6 +159,9 @@ export async function POST(request: Request) {
                             phone: lead.phone,
                             travelTime: lead.travelTime,
                             country: lead.country ?? null,
+                            city: lead.city ?? null,
+                            budget: lead.budget ?? null,
+                            educationLevel: lead.educationLevel ?? null,
                             statusId: lead.statusId ?? 1,
                             priorityId: lead.priorityId ?? 1,
                             referralId: lead.referralId ?? null,
