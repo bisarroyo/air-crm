@@ -45,7 +45,8 @@ const TEXT_FIELDS: Array<{ key: keyof QuotationCompany; label: string; placehold
     { key: 'instagram', label: 'Instagram' },
     { key: 'address', label: 'Dirección' },
     { key: 'advisorName', label: 'Nombre del asesor' },
-    { key: 'advisorEmail', label: 'Email del asesor' }
+    { key: 'advisorEmail', label: 'Email del asesor' },
+    { key: 'advisorPhone', label: 'Teléfono del asesor', placeholder: '+506 8000 0000' }
 ]
 
 export function CompanySettingsManager() {

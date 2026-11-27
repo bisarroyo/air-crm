@@ -3,10 +3,11 @@ import { headers } from 'next/headers'
 import { eq, and } from 'drizzle-orm'
 import { auth } from '@/lib/auth'
 import { db } from '@/db'
+import { isEventPurpose } from '@/lib/events'
 import { customerEvents } from '@/db/schema'
 
 const EVENT_TYPES = ['videollamada', 'charla', 'presencial']
-const EVENT_STATUSES = ['pending', 'attended', 'no_show']
+const EVENT_STATUSES = ['pending', 'attended', 'no_show', 'canceled']
 
 export async function PATCH(
     request: Request,
@@ -52,6 +53,16 @@ export async function PATCH(
         updateData.type = body.type
     }
 
+    if (body.purpose !== undefined) {
+        if (body.purpose !== null && !isEventPurpose(body.purpose)) {
+            return NextResponse.json(
+                { error: 'Motivo de evento inválido' },
+                { status: 400 }
+            )
+        }
+        updateData.purpose = body.purpose
+    }
+
     if (body.title !== undefined) {
         updateData.title =
             typeof body.title === 'string' && body.title.trim()
@@ -61,9 +72,7 @@ export async function PATCH(
 
     if (body.scheduledAt !== undefined) {
         updateData.scheduledAt =
-            body.scheduledAt === null
-                ? null
-                : new Date(body.scheduledAt)
+            body.scheduledAt === null ? null : new Date(body.scheduledAt)
         if (
             updateData.scheduledAt &&
             Number.isNaN(updateData.scheduledAt.getTime())

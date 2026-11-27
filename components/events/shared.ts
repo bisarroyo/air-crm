@@ -1,11 +1,14 @@
+import type { EventPurpose } from '@/lib/events'
+
 import { MapPin, MessagesSquare, type LucideIcon, Video } from 'lucide-react'
 
 export type EventType = 'videollamada' | 'charla' | 'presencial'
-export type EventStatus = 'pending' | 'attended' | 'no_show'
+export type EventStatus = 'pending' | 'attended' | 'no_show' | 'canceled'
 
 export interface CustomerEvent {
     id: number
     type: EventType
+    purpose: EventPurpose | null
     title: string | null
     scheduledAt: string | null
     status: EventStatus
@@ -48,6 +51,10 @@ export const EVENT_STATUS_META: Record<
     attended: {
         label: 'Asistió',
         badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+    },
+    canceled: {
+        label: 'Cancelada',
+        badge: 'bg-slate-100 text-slate-700 dark:bg-slate-900/30 dark:text-slate-400'
     },
     no_show: {
         label: 'No asistió',

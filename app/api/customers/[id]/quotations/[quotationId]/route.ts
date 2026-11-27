@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { headers } from 'next/headers'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { auth } from '@/lib/auth'
 import { db } from '@/db'
 import { quotations } from '@/db/schema'
@@ -93,6 +93,13 @@ export async function PUT(request: Request, { params }: RouteParams) {
         )
     }
 
+    if (row.status === 'approved') {
+        return NextResponse.json(
+            { error: 'La cotización está aprobada y no se puede modificar ni eliminar. Puedes duplicarla para crear otra.' },
+            { status: 409 }
+        )
+    }
+
     const editableStates: QuotationStatus[] = ['draft', 'sent']
     if (session.user.role !== 'admin' && !editableStates.includes(row.status)) {
         return NextResponse.json(
@@ -154,6 +161,13 @@ export async function PATCH(request: Request, { params }: RouteParams) {
         )
     }
 
+    if (row.status === 'approved') {
+        return NextResponse.json(
+            { error: 'La cotización está aprobada y no se puede modificar ni eliminar. Puedes duplicarla para crear otra.' },
+            { status: 409 }
+        )
+    }
+
     const body = (await request.json()) as { status?: string }
     if (!body.status || !QUOTATION_STATUSES.includes(body.status as QuotationStatus)) {
         return NextResponse.json(
@@ -165,9 +179,10 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     const [updated] = await db
         .update(quotations)
         .set({ status: body.status as QuotationStatus })
-        .where(eq(quotations.id, row.id))
+        .where(and(eq(quotations.id, row.id), eq(quotations.status, row.status)))
         .returning()
 
+    if (!updated) return NextResponse.json({ error: 'La cotización cambió. Recarga la página.' }, { status: 409 })
     return NextResponse.json(toSummary(updated, sessionUser))
 }
 
@@ -210,6 +225,13 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
         )
     }
 
+    if (row.status === 'approved') {
+        return NextResponse.json(
+            { error: 'La cotización está aprobada y no se puede modificar ni eliminar. Puedes duplicarla para crear otra.' },
+            { status: 409 }
+        )
+    }
+
     if (row.status !== 'draft' && session.user.role !== 'admin') {
         return NextResponse.json(
             {
@@ -219,6 +241,8 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
         )
     }
 
-    await db.delete(quotations).where(eq(quotations.id, row.id))
+    const deleted = await db.delete(quotations)
+        .where(and(eq(quotations.id, row.id), ne(quotations.status, 'approved'))).returning({ id: quotations.id })
+    if (!deleted.length) return NextResponse.json({ error: 'La cotización está aprobada y no se puede eliminar' }, { status: 409 })
     return NextResponse.json({ ok: true })
 }

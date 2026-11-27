@@ -15,6 +15,16 @@ import Link from 'next/link'
 
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle
+} from '@/components/ui/alert-dialog'
+import {
     Select,
     SelectContent,
     SelectItem,
@@ -35,6 +45,7 @@ function StatusBadge({ status }: { status: QuotationStatus }) {
         draft: 'bg-slate-100 text-slate-700',
         sent: 'bg-blue-100 text-blue-700',
         accepted: 'bg-emerald-100 text-emerald-700',
+        approved: 'bg-emerald-100 text-emerald-700',
         rejected: 'bg-red-100 text-red-700',
         expired: 'bg-amber-100 text-amber-700',
         canceled: 'bg-gray-100 text-gray-500'
@@ -76,33 +87,78 @@ function StatusChanger({
     status: QuotationStatus
     onChanged: (status: QuotationStatus) => void
 }) {
+    const [approvalOpen, setApprovalOpen] = useState(false)
     const mutation = useMutation<unknown, Error, QuotationStatus>({
         mutationFn: (next: QuotationStatus) =>
             patchStatus(customerId, quotationId, next),
-        onSuccess: (_data, next) => onChanged(next),
+        onSuccess: (_data, next) => {
+            setApprovalOpen(false)
+            onChanged(next)
+        },
         onError: (error: Error) => toast.error(error.message)
     })
     return (
-        <Select
-            value={status}
-            onValueChange={(next) => {
-                if (next && next !== status) mutation.mutate(next as QuotationStatus)
-            }}
-            items={QUOTATION_STATUSES.map((option) => ({
-                value: option,
-                label: QUOTATION_STATUS_LABELS[option]
-            }))}>
-            <SelectTrigger className='h-8 w-40'>
-                <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-                {QUOTATION_STATUSES.map((option) => (
-                    <SelectItem key={option} value={option}>
-                        {QUOTATION_STATUS_LABELS[option]}
-                    </SelectItem>
-                ))}
-            </SelectContent>
-        </Select>
+        <>
+            <Select
+                value={status}
+                disabled={mutation.isPending || approvalOpen || status === 'approved'}
+                onValueChange={(next) => {
+                    if (!next || next === status || mutation.isPending) return
+                    if (next === 'approved') {
+                        setApprovalOpen(true)
+                        return
+                    }
+                    mutation.mutate(next as QuotationStatus)
+                }}
+                items={QUOTATION_STATUSES.map((option) => ({
+                    value: option,
+                    label: QUOTATION_STATUS_LABELS[option]
+                }))}>
+                <SelectTrigger className='h-8 w-40'>
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {QUOTATION_STATUSES.map((option) => (
+                        <SelectItem key={option} value={option}>
+                            {QUOTATION_STATUS_LABELS[option]}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+            <AlertDialog
+                open={approvalOpen}
+                onOpenChange={(open) => {
+                    if (!mutation.isPending) setApprovalOpen(open)
+                }}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Aprobar esta cotización?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Al aprobarla, ya no podrás editar su contenido,
+                            eliminarla ni cambiar su estado. Podrás duplicarla
+                            para crear una nueva versión.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={mutation.isPending}>
+                            Cancelar
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={mutation.isPending}
+                            onClick={() => {
+                                if (!mutation.isPending) mutation.mutate('approved')
+                            }}>
+                            {mutation.isPending ? (
+                                <>
+                                    <Loader2 size={14} className='mr-2 animate-spin' />
+                                    Aprobando…
+                                </>
+                            ) : 'Aprobar cotización'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
     )
 }
 
@@ -193,13 +249,18 @@ export function QuotationPreviewPage({
                                 )}
                                 Duplicar
                             </Button>
-                            <StatusChanger
-                                customerId={customerId}
-                                quotationId={quotationId}
-                                status={currentStatus}
-                                onChanged={setCurrentStatus}
-                            />
                         </>
+                    )}
+                    {canEdit && currentStatus !== 'approved' && (
+                        <StatusChanger
+                            customerId={customerId}
+                            quotationId={quotationId}
+                            status={currentStatus}
+                            onChanged={(next) => {
+                                setCurrentStatus(next)
+                                queryClient.invalidateQueries({ queryKey: ['quotations', customerId] })
+                            }}
+                        />
                     )}
                     {canEdit && <QuotationEmailDialog customerId={customerId} quotationId={quotationId} onSent={(confirmedStatus) => {
                         if (confirmedStatus) setCurrentStatus(confirmedStatus)
@@ -233,6 +294,11 @@ export function QuotationPreviewPage({
                 )}
             </div>
 
+            {currentStatus === 'approved' && (
+                <p className='rounded-lg border bg-muted/40 px-4 py-3 text-sm'>
+                    Cotización aprobada. Su contenido y estado están bloqueados. Puedes duplicarla desde el cliente para preparar una nueva versión.
+                </p>
+            )}
             <QuotationPreview data={data} number={number} />
         </div>
     )

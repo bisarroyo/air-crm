@@ -142,6 +142,14 @@ export function WizardStepClient({
                         vencimiento, inclusive.
                     </p>
                 </Field>
+                <Field>
+                    <FieldLabel>Fecha estimada de viaje</FieldLabel>
+                    <DatePicker
+                        value={draft.estimatedTravelDate || ''}
+                        onChange={(value) => setDraft((prev) => ({ ...prev, estimatedTravelDate: value }))}
+                        placeholder='Fecha estimada de viaje'
+                    />
+                </Field>
             </div>
         </div>
     )

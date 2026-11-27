@@ -18,7 +18,8 @@ const STRING_FIELDS = [
     'address',
     'terms',
     'advisorName',
-    'advisorEmail'
+    'advisorEmail',
+    'advisorPhone'
 ] as const
 
 export async function GET() {

@@ -92,7 +92,7 @@ test('actual PDF generation succeeds with coupons, no coupons, and long multipag
 })
 module.exports = { fixture }
 
-test('create and update persist recalculated coupon lines used by the downloaded PDF', async () => {
+test('create/update persist coupon totals and duplicating approval preserves its financial snapshot', async () => {
     const Module = require('node:module')
     const path = require('node:path')
     const fs = require('node:fs')
@@ -124,7 +124,7 @@ test('create and update persist recalculated coupon lines used by the downloaded
     compiled._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true }
     }).outputText, filename)
-    const { createQuotation, updateQuotation, parseQuotationData } = compiled.exports
+    const { createQuotation, updateQuotation, duplicateQuotation, parseQuotationData } = compiled.exports
     const input = { data: fixture(), status: 'sent' }
     const session = { id: 'test-user', name: 'Advisor', email: 'advisor@example.com' }
     assert.equal((await createQuotation(1, input, session)).error, undefined)
@@ -139,4 +139,24 @@ test('create and update persist recalculated coupon lines used by the downloaded
     assert.ok(output.includes('Cupón bienvenida (12.5%)'))
     assert.ok(output.includes('Cupón especial'))
     assert.ok(output.includes(formatMoneyCompact(1270.54,'EUR')))
+    const approved = { ...saved, status: 'approved' }
+    await duplicateQuotation(approved)
+    assert.equal(saved.status, 'draft')
+    assert.equal(saved.totalCents, approved.totalCents)
+    assert.equal(saved.courseName, approved.courseName)
+    assert.equal(saved.validUntil, approved.validUntil)
+    assert.equal(saved.data, approved.data)
+    assert.equal(approved.status, 'approved')
+})
+
+test('estimated travel date validates and survives draft round-trip and PDF export', () => {
+    const data = fixture()
+    data.estimatedTravelDate = '2027-02-28'
+    assert.equal(validateDraftPure(data), null)
+    assert.equal(toDraft(JSON.parse(JSON.stringify(data))).estimatedTravelDate, '2027-02-28')
+    assert.ok(texts(buildDocDefinition(data, 'TRAVEL-001')).some(text => text.startsWith('Viaje estimado:')))
+    data.estimatedTravelDate = '2027-02-30'
+    assert.match(validateDraftPure(data), /fecha estimada de viaje/)
+    delete data.estimatedTravelDate
+    assert.equal(validateDraftPure(data), null)
 })

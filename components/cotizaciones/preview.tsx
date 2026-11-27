@@ -281,6 +281,11 @@ export function QuotationPreview({
                     <div className='text-[11px]' style={{ color: MUTED }}>
                         {validityLabel(data.validUntil)}
                     </div>
+                    {data.estimatedTravelDate && (
+                        <div className='text-[11px]' style={{ color: MUTED }}>
+                            Viaje estimado: {formatDateLong(data.estimatedTravelDate)}
+                        </div>
+                    )}
                 </div>
             </div>
 

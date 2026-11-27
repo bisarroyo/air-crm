@@ -29,10 +29,14 @@ export async function GET(request: Request) {
     }
 
     if (from) {
-        conditions.push(sql`${customerEvents.scheduledAt} >= ${new Date(from).getTime()}`)
+        conditions.push(
+            sql`${customerEvents.scheduledAt} >= ${new Date(from).getTime()}`
+        )
     }
     if (to) {
-        conditions.push(sql`${customerEvents.scheduledAt} <= ${new Date(to).getTime()}`)
+        conditions.push(
+            sql`${customerEvents.scheduledAt} <= ${new Date(to).getTime()}`
+        )
     }
 
     const rows = await db
@@ -41,6 +45,7 @@ export async function GET(request: Request) {
             customerId: customerEvents.customerId,
             customerName: customers.name,
             type: customerEvents.type,
+            purpose: customerEvents.purpose,
             title: customerEvents.title,
             scheduledAt: customerEvents.scheduledAt,
             status: customerEvents.status,

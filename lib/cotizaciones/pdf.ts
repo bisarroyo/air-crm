@@ -80,12 +80,16 @@ export async function buildQuotationPdf(
     data: QuotationData,
     number: string
 ): Promise<Buffer> {
+    return buildPdfDocument(buildDocDefinition(data, number))
+}
+
+export async function buildPdfDocument(definition: Record<string, unknown>): Promise<Buffer> {
     if (!initialized) {
         initPdfMake()
         initialized = true
     }
 
-    const doc = pdfMake.createPdf(buildDocDefinition(data, number))
+    const doc = pdfMake.createPdf(definition)
     return doc.getBuffer()
 }
 
@@ -340,7 +344,14 @@ export function buildDocDefinition(
                                 color: MUTED,
                                 alignment: 'right',
                                 margin: [0, 1, 0, 0]
-                            }
+                            },
+                            ...(data.estimatedTravelDate ? [{
+                                text: `Viaje estimado: ${formatDateLong(data.estimatedTravelDate)}`,
+                                fontSize: 8.5,
+                                color: MUTED,
+                                alignment: 'right',
+                                margin: [0, 1, 0, 0]
+                            }] : [])
                         ],
                         valign: 'middle'
                     }

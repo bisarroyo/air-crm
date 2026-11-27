@@ -89,7 +89,13 @@ export function TimePicker({
         }
       />
       <PopoverContent className="w-(--anchor-width) min-w-[160px] p-0 max-h-96 overflow-y-auto" align="start" sideOffset={8}>
-        <div className="p-1">
+        <div className="p-1" ref={(node) => {
+          const selected = node?.querySelector<HTMLButtonElement>('[data-selected="true"]')
+          const scrollArea = node?.parentElement
+          if (selected && scrollArea) {
+            scrollArea.scrollTop = selected.offsetTop - scrollArea.clientHeight / 2 + selected.offsetHeight / 2
+          }
+        }}>
           {timeSlots.map((slot) => (
             <button
               key={slot}

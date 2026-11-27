@@ -171,9 +171,10 @@ export const customerEvents = sqliteTable('customer_events', {
     type: text('type', { enum: ['videollamada', 'charla', 'presencial'] })
         .notNull()
         .default('charla'),
+    purpose: text('purpose', { enum: ['asesoria', 'seguimiento', 'segunda_llamada', 'revision_documentos', 'otro'] }),
     title: text('title'),
     scheduledAt: integer('scheduled_at', { mode: 'timestamp' }),
-    status: text('status', { enum: ['pending', 'attended', 'no_show'] })
+    status: text('status', { enum: ['pending', 'attended', 'no_show', 'canceled'] })
         .notNull()
         .default('pending'),
     meetingLink: text('meeting_link'),
@@ -208,6 +209,7 @@ export const quotationSettings = sqliteTable('quotation_settings', {
     terms: text('terms'),
     advisorName: text('advisor_name'),
     advisorEmail: text('advisor_email'),
+    advisorPhone: text('advisor_phone'),
     currency: text('currency').notNull().default('EUR'),
     updatedAt: integer('updated_at', { mode: 'timestamp' })
         .default(sql`(unixepoch())`)
@@ -371,7 +373,7 @@ export const quotations = sqliteTable('quotations', {
         .notNull()
         .references(() => customers.id, { onDelete: 'cascade' }),
     status: text('status', {
-        enum: ['draft', 'sent', 'accepted', 'rejected', 'expired', 'canceled']
+        enum: ['draft', 'sent', 'accepted', 'approved', 'rejected', 'expired', 'canceled']
     })
         .notNull()
         .default('draft'),
@@ -477,6 +479,9 @@ export const customers = sqliteTable('customers', {
     email: text('email').notNull(),
     travelTime: text('travel_time').notNull(),
     country: text('country'),
+    city: text('city'),
+    budget: text('budget'),
+    educationLevel: text('education_level'),
     statusId: integer('status_id')
         .references(() => status.id)
         .notNull()
@@ -728,9 +733,10 @@ export const travelLeadEvents = sqliteTable('travel_lead_events', {
     type: text('type', { enum: ['videollamada', 'charla', 'presencial'] })
         .notNull()
         .default('charla'),
+    purpose: text('purpose', { enum: ['asesoria', 'seguimiento', 'segunda_llamada', 'revision_documentos', 'otro'] }),
     title: text('title'),
     scheduledAt: integer('scheduled_at', { mode: 'timestamp' }),
-    status: text('status', { enum: ['pending', 'attended', 'no_show'] })
+    status: text('status', { enum: ['pending', 'attended', 'no_show', 'canceled'] })
         .notNull()
         .default('pending'),
     meetingLink: text('meeting_link'),
@@ -930,3 +936,44 @@ export const quotationEmailDeliveries = sqliteTable('quotation_email_deliveries'
     providerId: text('provider_id'),
     createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`)
 })
+
+
+export const customerPaymentPlans = sqliteTable('customer_payment_plans', {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    customerId: integer('customer_id').notNull().unique().references(() => customers.id, { onDelete: 'cascade' }),
+    quotationId: integer('quotation_id').references(() => quotations.id, { onDelete: 'set null' }),
+    totalCents: integer('total_cents').notNull(),
+    currency: text('currency').notNull().default('EUR'),
+    estimatedTravelDate: text('estimated_travel_date').notNull(),
+    startDate: text('start_date').notNull(),
+    paymentDay: integer('payment_day').notNull().default(30),
+    distributionMode: text('distribution_mode', { enum: ['equal', 'fixed'] }).notNull().default('equal'),
+    installmentAmountCents: integer('installment_amount_cents'),
+    initialPaymentId: integer('initial_payment_id').references(() => customerPayments.id, { onDelete: 'set null' }),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).default(sql`(unixepoch())`).$onUpdate(() => new Date())
+})
+
+export const customerPayments = sqliteTable('customer_payments', {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    customerId: integer('customer_id').notNull().references(() => customers.id, { onDelete: 'cascade' }),
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull(),
+    paidOn: text('paid_on').notNull(),
+    installmentDate: text('installment_date'),
+    scheduledAmountCents: integer('scheduled_amount_cents'),
+    method: text('method'),
+    reference: text('reference'),
+    notes: text('notes'),
+    recordedBy: text('recorded_by').notNull().references(() => user.id),
+    createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`)
+}, (table) => [index('customer_payments_customer_idx').on(table.customerId, table.paidOn)])
+
+// Retained after customer deletion so an old Sheets retry cannot recreate it.
+export const googleSheetsInboundReceipts = sqliteTable('google_sheets_inbound_receipts', {
+    organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+    eventId: text('event_id').notNull(),
+    fingerprint: text('fingerprint').notNull(),
+    customerId: integer('customer_id').references(() => customers.id, { onDelete: 'set null' }),
+    action: text('action').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`)
+}, (table) => [primaryKey({ columns: [table.organizationId, table.eventId] })])

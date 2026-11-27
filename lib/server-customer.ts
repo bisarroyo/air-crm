@@ -9,6 +9,9 @@ export interface CustomerDetail {
     phone: string
     email: string
     travelTime: string
+    city: string | null
+    budget: string | null
+    educationLevel: string | null
     country: string | null
     statusId: number
     priorityId: number
@@ -42,6 +45,9 @@ export async function getCustomerDetail(customerId: number): Promise<CustomerDet
             email: customers.email,
             travelTime: customers.travelTime,
             country: customers.country,
+            city: customers.city,
+            budget: customers.budget,
+            educationLevel: customers.educationLevel,
             statusId: customers.statusId,
             priorityId: customers.priorityId,
             assignedTo: customers.assignedTo,

@@ -3,7 +3,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { WizardPage } from '@/components/cotizaciones/wizard-page'
 import { toDraft } from '@/lib/cotizaciones/shared'
-import { parseQuotationData } from '@/lib/cotizaciones/quotation'
+import { canManageQuotation, parseQuotationData } from '@/lib/cotizaciones/quotation'
 import { getCustomerDetail } from '@/lib/server-customer'
 import { db } from '@/db'
 import { quotations } from '@/db/schema'
@@ -35,8 +35,12 @@ export default async function QuotationEditPage({ params }: PageProps) {
         .where(eq(quotations.id, qId))
         .limit(1)
 
-    if (!quotation) {
+    if (!quotation || quotation.customerId !== customerId) {
         redirect(`/customers/${customerId}`)
+    }
+
+    if (quotation.status === 'approved' || !canManageQuotation(quotation, session.user)) {
+        redirect(`/customers/${customerId}/quotations/${qId}`)
     }
 
     const data = parseQuotationData(quotation)

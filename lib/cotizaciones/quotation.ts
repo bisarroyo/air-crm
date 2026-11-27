@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { db } from '@/db'
 import {
     quotations,
@@ -50,6 +50,7 @@ export function companyToSnapshot(
         currency: string | null
         advisorName?: string | null
         advisorEmail?: string | null
+        advisorPhone?: string | null
     }
 ): QuotationCompany {
     return {
@@ -65,7 +66,8 @@ export function companyToSnapshot(
         terms: settings.terms,
         currency: parseCurrency(settings.currency),
         advisorName: settings.advisorName ?? null,
-        advisorEmail: settings.advisorEmail ?? null
+        advisorEmail: settings.advisorEmail ?? null,
+        advisorPhone: settings.advisorPhone ?? null
     }
 }
 
@@ -340,10 +342,10 @@ export async function updateQuotation(
                 data: JSON.stringify(built.data),
                 ...quotationColumns(built.data, status, session)
             })
-            .where(eq(quotations.id, quotationId))
+            .where(and(eq(quotations.id, quotationId), ne(quotations.status, 'approved')))
             .returning()
 
-        if (!updated) return { error: 'Cotización no encontrada' }
+        if (!updated) return { error: 'Cotización no encontrada o aprobada; no se puede modificar' }
 
         await db
             .delete(quotationItems)
@@ -369,18 +371,12 @@ export async function duplicateQuotation(
     const [created] = await db
         .insert(quotations)
         .values({
+            ...quotation,
+            id: undefined,
             number,
-            customerId: quotation.customerId,
             status: 'draft',
-            currency: quotation.currency,
-            data: quotation.data,
-            clientName: quotation.clientName,
-            clientPhone: quotation.clientPhone,
-            clientEmail: quotation.clientEmail,
-            clientCountry: quotation.clientCountry,
-            advisorId: quotation.advisorId,
-            advisorName: quotation.advisorName,
-            advisorEmail: quotation.advisorEmail
+            createdAt: undefined,
+            updatedAt: undefined
         })
         .returning()
 

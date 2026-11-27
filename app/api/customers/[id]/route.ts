@@ -1,3 +1,4 @@
+import { customerProfileSchema } from '@/lib/customer-profile'
 import { canAccessLeads } from '@/lib/organization-access'
 import { NextResponse } from 'next/server'
 import { headers } from 'next/headers'
@@ -43,6 +44,9 @@ export async function GET(
             email: customers.email,
             travelTime: customers.travelTime,
             country: customers.country,
+            city: customers.city,
+            budget: customers.budget,
+            educationLevel: customers.educationLevel,
             statusId: customers.statusId,
             priorityId: customers.priorityId,
             assignedTo: customers.assignedTo,
@@ -111,6 +115,10 @@ export async function PUT(
     }
 
     const body = await request.json()
+    const profile = customerProfileSchema.safeParse(body)
+    if (!profile.success) {
+        return NextResponse.json({ error: profile.error.issues[0].message }, { status: 400 })
+    }
     const updateData: Record<string, string | number | Date | null> = {}
 
     if (body.name !== undefined) updateData.name = body.name
@@ -131,6 +139,10 @@ export async function PUT(
         updateData.referralId = body.referralId === null || body.referralId === '' || body.referralId === 0
             ? null
             : Number(body.referralId)
+    }
+
+    for (const [key, value] of Object.entries(profile.data)) {
+        if (value !== undefined) updateData[key] = value
     }
 
     const hasTagChange = body.tagIds !== undefined

@@ -3,10 +3,11 @@ import { headers } from 'next/headers'
 import { and, eq } from 'drizzle-orm'
 import { auth } from '@/lib/auth'
 import { db } from '@/db'
+import { isEventPurpose } from '@/lib/events'
 import { travelLeadEvents } from '@/db/schema'
 
 const EVENT_TYPES = ['videollamada', 'charla', 'presencial']
-const EVENT_STATUSES = ['pending', 'attended', 'no_show']
+const EVENT_STATUSES = ['pending', 'attended', 'no_show', 'canceled']
 
 export async function PATCH(
     request: Request,
@@ -50,6 +51,16 @@ export async function PATCH(
             )
         }
         updateData.type = body.type
+    }
+
+    if (body.purpose !== undefined) {
+        if (body.purpose !== null && !isEventPurpose(body.purpose)) {
+            return NextResponse.json(
+                { error: 'Motivo de evento inválido' },
+                { status: 400 }
+            )
+        }
+        updateData.purpose = body.purpose
     }
 
     if (body.title !== undefined) {
@@ -146,10 +157,7 @@ export async function DELETE(
         )
     }
 
-    if (
-        existing.userId !== session.user.id &&
-        session.user.role !== 'admin'
-    ) {
+    if (existing.userId !== session.user.id && session.user.role !== 'admin') {
         return NextResponse.json({ error: 'No autorizado' }, { status: 403 })
     }
 

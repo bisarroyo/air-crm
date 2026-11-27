@@ -12,6 +12,8 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 
+import { eventPurposeLabel } from '@/lib/events'
+
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { GlobeLoader } from '@/components/ui/globe-loader'
@@ -60,6 +62,7 @@ function EventItem({
     const meta = EVENT_TYPE_META[event.type]
     const Icon = meta.icon
     const statusMeta = EVENT_STATUS_META[event.status]
+    const purposeLabel = eventPurposeLabel(event.purpose)
 
     return (
         <div
@@ -67,7 +70,7 @@ function EventItem({
                 'rounded-lg border border-border/60 bg-muted/40 p-3 text-sm'
             )}>
             <div className='flex items-start justify-between gap-2'>
-                <div className='flex items-start gap-2'>
+                <div className='flex flex-wrap items-start gap-2'>
                     <span
                         className={cn(
                             'mt-0.5 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
@@ -76,6 +79,9 @@ function EventItem({
                         <Icon size={12} className='mr-1' />
                         {meta.label}
                     </span>
+                    {purposeLabel && (
+                        <span className='text-xs text-muted-foreground'>{purposeLabel}</span>
+                    )}
                     {event.title && (
                         <p className='font-medium'>{event.title}</p>
                     )}

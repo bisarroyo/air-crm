@@ -100,6 +100,9 @@ interface CustomerRow {
     phone: string
     email: string
     travelTime: string
+    city: string | null
+    budget: string | null
+    educationLevel: string | null
     country: string | null
     statusId: number
     priorityId: number
@@ -141,6 +144,9 @@ const travelTimeLabels: Record<string, string> = {
 }
 
 const customerSchema = z.object({
+    city: z.string().trim().max(250, 'Máximo 250 caracteres').optional(),
+    budget: z.string().trim().max(250, 'Máximo 250 caracteres').optional(),
+    educationLevel: z.string().trim().max(250, 'Máximo 250 caracteres').optional(),
     name: z.string().min(1, 'El nombre es obligatorio'),
     email: z.string().email('Email inválido'),
     phone: z.string().min(1, 'El teléfono es obligatorio'),
@@ -229,6 +235,9 @@ function HomeContent() {
             email: '',
             phone: '',
             travelTime: '',
+            city: '',
+            budget: '',
+            educationLevel: '',
             country: '',
             statusId: '1',
             priorityId: '1',
@@ -520,6 +529,9 @@ function HomeContent() {
                 phone: data.phone,
                 travelTime: data.travelTime,
                 country: data.country,
+                city: data.city,
+                budget: data.budget,
+                educationLevel: data.educationLevel,
                 statusId: Number(data.statusId),
                 priorityId: Number(data.priorityId),
                 assignedTo: data.assignedTo,
@@ -556,6 +568,9 @@ function HomeContent() {
             email: '',
             phone: '',
             travelTime: '',
+            city: '',
+            budget: '',
+            educationLevel: '',
             country: '',
             statusId: '1',
             priorityId: '1',
@@ -572,6 +587,9 @@ function HomeContent() {
             email: customer.email,
             phone: customer.phone,
             travelTime: customer.travelTime,
+            city: customer.city || '',
+            budget: customer.budget || '',
+            educationLevel: customer.educationLevel || '',
             country: customer.country || '',
             statusId: String(customer.statusId),
             priorityId: String(customer.priorityId),
@@ -753,27 +771,20 @@ function HomeContent() {
                             )}
                         </div>
                         <Select
-                            value={
-                                statuses.find(
-                                    (s) => s.id === Number(filterStatusId)
-                                )?.name || ''
-                            }
+                            value={filterStatusId}
                             onValueChange={(val) => {
                                 setFilterStatusId(val ?? '')
                                 setPage(1)
                             }}>
-                            <SelectTrigger
-                                className='h-8 w-[150px]'
-                                style={
-                                    selectedStatus
-                                        ? {
-                                              color: selectedStatus.color,
-                                              borderColor:
-                                                  selectedStatus.color
-                                          }
-                                        : undefined
-                                }>
-                                <SelectValue placeholder='Todos los estados' />
+                            <SelectTrigger className='h-8 w-[150px] text-foreground'>
+                                <SelectValue placeholder='Todos los estados'>
+                                    {selectedStatus ? (
+                                        <span className='flex items-center gap-2'>
+                                            <ColorDot color={selectedStatus.color} />
+                                            {selectedStatus.name}
+                                        </span>
+                                    ) : 'Todos los estados'}
+                                </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectGroup>
@@ -784,39 +795,31 @@ function HomeContent() {
                                         <SelectItem
                                             key={s.id}
                                             value={String(s.id)}
-                                            className='border-l-[3px] pl-3'
-                                            style={{
-                                                color: s.color,
-                                                borderLeftColor: s.color
-                                            }}>
-                                            {s.name}
+                                            className='text-foreground'>
+                                            <span className='flex items-center gap-2'>
+                                                <ColorDot color={s.color} />
+                                                <span>{s.name}</span>
+                                            </span>
                                         </SelectItem>
                                     ))}
                                 </SelectGroup>
                             </SelectContent>
                         </Select>
                         <Select
-                            value={
-                                priorities.find(
-                                    (p) => p.id === Number(filterPriorityId)
-                                )?.name || ''
-                            }
+                            value={filterPriorityId}
                             onValueChange={(val) => {
                                 setFilterPriorityId(val ?? '')
                                 setPage(1)
                             }}>
-                            <SelectTrigger
-                                className='h-8 w-[150px]'
-                                style={
-                                    selectedPriority
-                                        ? {
-                                              color: selectedPriority.color,
-                                              borderColor:
-                                                  selectedPriority.color
-                                          }
-                                        : undefined
-                                }>
-                                <SelectValue placeholder='Todas las prioridades' />
+                            <SelectTrigger className='h-8 w-[150px] text-foreground'>
+                                <SelectValue placeholder='Todas las prioridades'>
+                                    {selectedPriority ? (
+                                        <span className='flex items-center gap-2'>
+                                            <ColorDot color={selectedPriority.color} />
+                                            {selectedPriority.name}
+                                        </span>
+                                    ) : 'Todas las prioridades'}
+                                </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectGroup>
@@ -827,12 +830,11 @@ function HomeContent() {
                                         <SelectItem
                                             key={p.id}
                                             value={String(p.id)}
-                                            className='border-l-[3px] pl-3'
-                                            style={{
-                                                color: p.color,
-                                                borderLeftColor: p.color
-                                            }}>
-                                            {p.name}
+                                            className='text-foreground'>
+                                            <span className='flex items-center gap-2'>
+                                                <ColorDot color={p.color} />
+                                                <span>{p.name}</span>
+                                            </span>
                                         </SelectItem>
                                     ))}
                                 </SelectGroup>
@@ -1632,7 +1634,7 @@ function HomeContent() {
             </Card>
 
             <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-                <DialogContent className='max-h-[90vh] sm:max-w-lg overflow-y-auto'>
+                <DialogContent className='max-h-[90vh] sm:max-w-3xl overflow-y-auto'>
                     <DialogHeader>
                         <DialogTitle>
                             {editingId ? 'Editar' : 'Nuevo'} cliente
@@ -1646,7 +1648,7 @@ function HomeContent() {
                     <form
                         onSubmit={form.handleSubmit(onSubmit)}
                         className='grid gap-4'>
-                        <FieldGroup>
+                        <FieldGroup className='grid grid-cols-1 items-start gap-4 sm:grid-cols-2'>
                             <Controller
                                 name='name'
                                 control={form.control}
@@ -1792,6 +1794,72 @@ function HomeContent() {
                                                 </SelectGroup>
                                             </SelectContent>
                                         </Select>
+                                    </Field>
+                                )}
+                            />
+                            <Controller
+                                name='city'
+                                control={form.control}
+                                render={({ field, fieldState }) => (
+                                    <Field data-invalid={fieldState.invalid}>
+                                        <FieldLabel htmlFor='customer-city'>
+                                            Ciudad (opcional)
+                                        </FieldLabel>
+                                        <Input
+                                            {...field}
+                                            value={field.value ?? ''}
+                                            id='customer-city'
+                                            placeholder='Ej. San José'
+                                            maxLength={250}
+                                            aria-invalid={fieldState.invalid}
+                                        />
+                                        {fieldState.invalid && (
+                                            <FieldError errors={[fieldState.error]} />
+                                        )}
+                                    </Field>
+                                )}
+                            />
+                            <Controller
+                                name='budget'
+                                control={form.control}
+                                render={({ field, fieldState }) => (
+                                    <Field data-invalid={fieldState.invalid}>
+                                        <FieldLabel htmlFor='customer-budget'>
+                                            Presupuesto (opcional)
+                                        </FieldLabel>
+                                        <Input
+                                            {...field}
+                                            value={field.value ?? ''}
+                                            id='customer-budget'
+                                            placeholder='Ej. 5.000 USD'
+                                            maxLength={250}
+                                            aria-invalid={fieldState.invalid}
+                                        />
+                                        {fieldState.invalid && (
+                                            <FieldError errors={[fieldState.error]} />
+                                        )}
+                                    </Field>
+                                )}
+                            />
+                            <Controller
+                                name='educationLevel'
+                                control={form.control}
+                                render={({ field, fieldState }) => (
+                                    <Field data-invalid={fieldState.invalid}>
+                                        <FieldLabel htmlFor='customer-educationLevel'>
+                                            Nivel educativo (opcional)
+                                        </FieldLabel>
+                                        <Input
+                                            {...field}
+                                            value={field.value ?? ''}
+                                            id='customer-educationLevel'
+                                            placeholder='Ej. Bachillerato universitario'
+                                            maxLength={250}
+                                            aria-invalid={fieldState.invalid}
+                                        />
+                                        {fieldState.invalid && (
+                                            <FieldError errors={[fieldState.error]} />
+                                        )}
                                     </Field>
                                 )}
                             />
@@ -1951,7 +2019,7 @@ function HomeContent() {
                                     )}
                                 />
                             )}
-                            <Field>
+                            <Field className='sm:col-span-2'>
                                 <FieldLabel>Etiquetas</FieldLabel>
                                 <TagSelect
                                     options={tagOptions}
@@ -1989,7 +2057,7 @@ function HomeContent() {
             <Dialog
                 open={classifyModalOpen}
                 onOpenChange={setClassifyModalOpen}>
-                <DialogContent className='sm:max-w-md'>
+                <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-2xl'>
                     <DialogHeader>
                         <DialogTitle>Editar clasificación</DialogTitle>
                         <DialogDescription>
@@ -1997,7 +2065,7 @@ function HomeContent() {
                             las etiquetas de este lead.
                         </DialogDescription>
                     </DialogHeader>
-                    <FieldGroup>
+                    <FieldGroup className='grid grid-cols-1 items-start gap-4 sm:grid-cols-2'>
                         <Field>
                             <FieldLabel htmlFor='classify-status'>
                                 Estado

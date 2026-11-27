@@ -1,3 +1,5 @@
+> Para recibir registros desde Google Sheets hacia el CRM, consultar [Importar leads mediante webhook](./IMPORTAR-LEADS.md) y su [Apps Script](./import-leads-apps-script.js).
+
 # CRM → Google Sheets (protocolo v2)
 
 Turso es la fuente principal. La integración envía únicamente nombre, teléfono,

@@ -1,6 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, Loader2, Plus } from 'lucide-react'
 import { useState } from 'react'
+import {
+    DEFAULT_EVENT_TYPE,
+    DEFAULT_EVENT_PURPOSE,
+    eventSchedulingDefaults,
+    EVENT_PURPOSE_OPTIONS,
+    type EventPurpose
+} from '@/lib/events'
 import { toast } from 'sonner'
 
 import {
@@ -50,7 +57,8 @@ export function CreateEventButton({
             <Button
                 size='sm'
                 onClick={() => setOpen(true)}
-                className={className}>
+                className={className}
+            >
                 <Plus size={14} /> Agregar evento
             </Button>
             <CreateEventDialog
@@ -61,33 +69,6 @@ export function CreateEventButton({
             />
         </>
     )
-}
-
-function defaultScheduledAtDate() {
-    const d = new Date()
-    d.setMinutes(d.getMinutes() + 60)
-    d.setSeconds(0, 0)
-    return d.toISOString().split('T')[0]
-}
-
-function defaultScheduledAtTime() {
-    const d = new Date()
-    d.setMinutes(d.getMinutes() + 60)
-    d.setSeconds(0, 0)
-    const hours = d.getHours().toString().padStart(2, '0')
-    const minutes = d.getMinutes().toString().padStart(2, '0')
-    return `${hours}:${minutes}`
-}
-
-function scheduledAtToLocalParts(value: string | null) {
-    if (!value) return null
-    const d = new Date(value)
-    if (Number.isNaN(d.getTime())) return null
-    const pad = (n: number) => String(n).padStart(2, '0')
-    return {
-        date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-        time: `${pad(d.getHours())}:${pad(d.getMinutes())}`
-    }
 }
 
 function EventForm({
@@ -104,18 +85,19 @@ function EventForm({
     const queryClient = useQueryClient()
     const base = apiBase ?? `/api/customers/${customerId}`
 
-    const initialParts = event
-        ? scheduledAtToLocalParts(event.scheduledAt)
-        : null
+    const initialParts = eventSchedulingDefaults(
+        event ? event.scheduledAt : undefined
+    )
 
-    const [type, setType] = useState<EventType>(event?.type ?? 'charla')
+    const [type, setType] = useState<EventType>(
+        event?.type ?? DEFAULT_EVENT_TYPE
+    )
+    const [purpose, setPurpose] = useState<EventPurpose | ''>(
+        event ? (event.purpose ?? '') : DEFAULT_EVENT_PURPOSE
+    )
     const [title, setTitle] = useState(event?.title ?? '')
-    const [scheduledDate, setScheduledDate] = useState(
-        initialParts?.date ?? defaultScheduledAtDate()
-    )
-    const [scheduledTime, setScheduledTime] = useState(
-        initialParts?.time ?? defaultScheduledAtTime()
-    )
+    const [scheduledDate, setScheduledDate] = useState(initialParts.date)
+    const [scheduledTime, setScheduledTime] = useState(initialParts.time)
     const [meetingLink, setMeetingLink] = useState(event?.meetingLink ?? '')
     const isEditing = event != null
 
@@ -130,6 +112,7 @@ function EventForm({
         mutationFn: async () => {
             const payload = {
                 type,
+                purpose: purpose || null,
                 title,
                 scheduledAt: buildScheduledAt(),
                 meetingLink: normalizeMeetingLink(meetingLink)
@@ -166,6 +149,7 @@ function EventForm({
                                 ? {
                                       ...e,
                                       type,
+                                      purpose: purpose || null,
                                       title,
                                       scheduledAt,
                                       meetingLink:
@@ -179,6 +163,7 @@ function EventForm({
                 const optimisticEvent: CustomerEvent = {
                     id: -Date.now(),
                     type,
+                    purpose: purpose || null,
                     title,
                     scheduledAt,
                     status: 'pending',
@@ -221,14 +206,16 @@ function EventForm({
                 e.preventDefault()
                 mutation.mutate()
             }}
-            className='grid gap-4'>
+            className='grid gap-4'
+        >
             <FieldGroup>
                 <Field>
                     <FieldLabel>Tipo de evento</FieldLabel>
                     <Select
                         value={type}
                         onValueChange={(v) => setType(v as EventType)}
-                        items={EVENT_TYPE_OPTIONS}>
+                        items={EVENT_TYPE_OPTIONS}
+                    >
                         <SelectTrigger className='w-full'>
                             <SelectValue />
                         </SelectTrigger>
@@ -246,11 +233,54 @@ function EventForm({
                     </Select>
                 </Field>
                 <Field>
+                    <FieldLabel>Motivo del evento</FieldLabel>
+                    <Select
+                        value={purpose}
+                        onValueChange={(value) =>
+                            setPurpose(value as EventPurpose | '')
+                        }
+                        items={[
+                            ...(event && !event.purpose
+                                ? [{ value: '', label: 'Sin clasificación' }]
+                                : []),
+                            ...EVENT_PURPOSE_OPTIONS
+                        ]}
+                    >
+                        <SelectTrigger
+                            className='w-full'
+                            aria-label='Motivo del evento'
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectGroup>
+                                {event && !event.purpose && (
+                                    <SelectItem value=''>
+                                        Sin clasificación
+                                    </SelectItem>
+                                )}
+                                {EVENT_PURPOSE_OPTIONS.map((option) => (
+                                    <SelectItem
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+                </Field>
+                <Field>
                     <FieldLabel>Título (opcional)</FieldLabel>
                     <Input
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
-                        placeholder='Ej. Llamada inicial de asesoría'
+                        placeholder={
+                            purpose === 'otro'
+                                ? 'Describe el motivo del evento'
+                                : 'Ej. Llamada inicial de asesoría'
+                        }
                     />
                 </Field>
                 <Field>
@@ -320,7 +350,7 @@ export function CreateEventDialog({
 }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className='sm:max-w-md'>
+            <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-md'>
                 <DialogHeader>
                     <DialogTitle className='flex items-center gap-2'>
                         <CalendarClock
@@ -359,7 +389,7 @@ export function EditEventDialog({
 }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className='sm:max-w-md'>
+            <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-md'>
                 <DialogHeader>
                     <DialogTitle className='flex items-center gap-2'>
                         <CalendarClock

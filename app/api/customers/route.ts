@@ -1,3 +1,4 @@
+import { customerProfileSchema } from '@/lib/customer-profile'
 import { organizationAccess } from '@/lib/organization-access'
 import { NextResponse } from 'next/server'
 import { headers } from 'next/headers'
@@ -97,6 +98,9 @@ export async function GET(request: Request) {
             email: customers.email,
             travelTime: customers.travelTime,
             country: customers.country,
+            city: customers.city,
+            budget: customers.budget,
+            educationLevel: customers.educationLevel,
             statusId: customers.statusId,
             priorityId: customers.priorityId,
             assignedTo: customers.assignedTo,
@@ -179,6 +183,10 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
+    const profile = customerProfileSchema.safeParse(body)
+    if (!profile.success) {
+        return NextResponse.json({ error: profile.error.issues[0].message }, { status: 400 })
+    }
 
     if (!body.name || !body.email || !body.phone || !body.travelTime) {
         return NextResponse.json(
@@ -197,6 +205,7 @@ export async function POST(request: Request) {
                 phone: body.phone,
                 travelTime: body.travelTime,
                 country: body.country || null,
+                ...profile.data,
                 statusId: body.statusId || 1,
                 priorityId: body.priorityId || 1,
                 assignedTo:
@@ -226,7 +235,8 @@ export async function POST(request: Request) {
                 email: body.email,
                 phone: body.phone,
                 travelTime: body.travelTime,
-                country: body.country || null
+                country: body.country || null,
+                ...profile.data
             }),
             userId: session.user.id
         })

@@ -5,6 +5,11 @@ import { auth } from '@/lib/auth'
 import { db } from '@/db'
 import { customerEvents } from '@/db/schema'
 import { user } from '@/auth-schema'
+import {
+    DEFAULT_EVENT_TYPE,
+    DEFAULT_EVENT_PURPOSE,
+    isEventPurpose
+} from '@/lib/events'
 
 const EVENT_TYPES = ['videollamada', 'charla', 'presencial']
 
@@ -24,6 +29,7 @@ export async function GET(
         .select({
             id: customerEvents.id,
             type: customerEvents.type,
+            purpose: customerEvents.purpose,
             title: customerEvents.title,
             scheduledAt: customerEvents.scheduledAt,
             status: customerEvents.status,
@@ -62,7 +68,16 @@ export async function POST(
 
     const body = await request.json()
 
-    const type = EVENT_TYPES.includes(body.type) ? body.type : 'charla'
+    const type = EVENT_TYPES.includes(body.type)
+        ? body.type
+        : DEFAULT_EVENT_TYPE
+    const purpose = body.purpose ?? DEFAULT_EVENT_PURPOSE
+    if (!isEventPurpose(purpose)) {
+        return NextResponse.json(
+            { error: 'Motivo de evento inválido' },
+            { status: 400 }
+        )
+    }
 
     let scheduledAt: Date | null = null
     if (body.scheduledAt) {
@@ -78,6 +93,7 @@ export async function POST(
             .values({
                 customerId: Number(id),
                 type,
+                purpose,
                 title: body.title ? String(body.title).trim() || null : null,
                 scheduledAt,
                 status: 'pending',

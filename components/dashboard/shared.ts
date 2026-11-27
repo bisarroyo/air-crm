@@ -5,7 +5,7 @@ export interface DashboardEvent {
     type: 'videollamada' | 'charla' | 'presencial'
     title: string | null
     scheduledAt: string | null
-    status: 'pending' | 'attended' | 'no_show'
+    status: 'pending' | 'attended' | 'no_show' | 'canceled'
     meetingLink: string | null
 }
 

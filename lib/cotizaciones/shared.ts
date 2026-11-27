@@ -5,6 +5,7 @@ export const QUOTATION_STATUSES = [
     'draft',
     'sent',
     'accepted',
+    'approved',
     'rejected',
     'expired',
     'canceled'
@@ -15,6 +16,7 @@ export const QUOTATION_STATUS_LABELS: Record<QuotationStatus, string> = {
     draft: 'Borrador',
     sent: 'Enviada',
     accepted: 'Aceptada',
+    approved: 'Aprobada',
     rejected: 'Rechazada',
     expired: 'Vencida',
     canceled: 'Anulada'
@@ -42,6 +44,7 @@ export interface QuotationCompany {
     currency: Currency
     advisorName: string | null
     advisorEmail: string | null
+    advisorPhone?: string | null
 }
 
 export interface QuotationExtraLine {
@@ -98,6 +101,7 @@ export interface QuotationDraft {
     currency: Currency
     issueDate: string
     validUntil: string
+    estimatedTravelDate?: string
     program: {
         id: number | null
         name: string
@@ -333,6 +337,10 @@ export function validateDraftPure(
         return 'La cotización debe tener una moneda'
     }
 
+    if (draft.estimatedTravelDate && !parseDateInput(draft.estimatedTravelDate)) {
+        return 'La fecha estimada de viaje debe ser válida'
+    }
+
     const issueDate = parseDateInput(draft.issueDate)
     const validUntil = parseDateInput(draft.validUntil)
 
@@ -497,6 +505,7 @@ export function defaultDraft(
         currency,
         issueDate: toDateInputValue(issueDate),
         validUntil: toDateInputValue(validUntil),
+        estimatedTravelDate: '',
         program: null,
         course: null,
         schoolIncludes: [],
@@ -523,6 +532,7 @@ export function toDraft(data: QuotationData): QuotationDraft {
         currency: data.currency,
         issueDate: data.issueDate,
         validUntil: data.validUntil,
+        estimatedTravelDate: data.estimatedTravelDate || '',
         program: data.program
             ? { ...data.program, includes: [...data.program.includes] }
             : null,

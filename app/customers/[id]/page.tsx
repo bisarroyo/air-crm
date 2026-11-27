@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
     ArrowLeft,
+    Copy,
     Loader2,
     MessageCircle,
     Pencil,
@@ -44,6 +45,7 @@ import { TagPill, TagSelect, type TagOption } from '@/components/tags'
 import { CustomerNotesTasks } from '@/components/customer/notes-tasks'
 import { EventCard } from '@/components/events/events-card'
 import { QuotationCard } from '@/components/cotizaciones/card'
+import { CustomerPaymentSummary } from '@/components/customer/payment-summary'
 import { useSession } from '@/hooks/use-session'
 import { GlobeLoader } from '@/components/ui/globe-loader'
 import { COUNTRY_OPTIONS } from '@/lib/countries'
@@ -54,6 +56,9 @@ interface CustomerDetail {
     phone: string
     email: string
     travelTime: string
+    city: string | null
+    budget: string | null
+    educationLevel: string | null
     country: string | null
     statusId: number
     priorityId: number
@@ -74,6 +79,7 @@ interface CustomerDetail {
 }
 
 interface SelectOption {
+    color?: string
     id: number | string
     name: string
 }
@@ -97,6 +103,9 @@ const travelTimeLabels: Record<string, string> = {
 }
 
 const customerSchema = z.object({
+    city: z.string().trim().max(250, 'Máximo 250 caracteres').optional(),
+    budget: z.string().trim().max(250, 'Máximo 250 caracteres').optional(),
+    educationLevel: z.string().trim().max(250, 'Máximo 250 caracteres').optional(),
     name: z.string().min(1, 'El nombre es obligatorio'),
     email: z.string().email('Email inválido'),
     phone: z.string().min(1, 'El teléfono es obligatorio'),
@@ -128,12 +137,35 @@ const FIELD_LABELS: Record<string, string> = {
     travelTime: 'Tiempo de viaje',
     travel_time: 'Tiempo de viaje',
     country: 'País',
+    city: 'Ciudad',
+    budget: 'Presupuesto',
+    educationLevel: 'Nivel educativo',
     statusId: 'Estado',
+    statusChangedAt: 'Fecha de cambio de estado',
+    status_changed_at: 'Fecha de cambio de estado',
     priorityId: 'Prioridad',
     assignedTo: 'Asignado a',
     referralId: 'Referido',
     referralCode: 'Código de referido',
     tags: 'Etiquetas'
+}
+
+function formatHistoryDate(value: string | number | null | undefined): string {
+    if (value === null || value === undefined || value === '') return 'Ninguno'
+    const isDateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    const numericValue = typeof value === 'number'
+        ? value
+        : /^\d+$/.test(value) ? Number(value) : null
+    const date = numericValue !== null
+        ? new Date(numericValue < 1e12 ? numericValue * 1000 : numericValue)
+        : new Date(isDateOnly ? `${value}T00:00:00Z` : value)
+    if (Number.isNaN(date.getTime())) return String(value)
+    return date.toLocaleDateString('es-CR', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: isDateOnly ? 'UTC' : 'America/Costa_Rica'
+    })
 }
 
 function resolveValue(
@@ -145,6 +177,9 @@ function resolveValue(
     referrals: Record<string, string>
 ): string {
     if (value === null || value === undefined || value === '') return 'Ninguno'
+    if (key === 'statusChangedAt' || key === 'status_changed_at') {
+        return formatHistoryDate(value)
+    }
     if (key === 'statusId') {
         return statuses.find((s) => s.id === value)?.name || String(value)
     }
@@ -257,6 +292,9 @@ export default function CustomerDetailPage() {
             email: '',
             phone: '',
             travelTime: '',
+            city: '',
+            budget: '',
+            educationLevel: '',
             country: '',
             statusId: '1',
             priorityId: '1',
@@ -284,7 +322,7 @@ export default function CustomerDetailPage() {
         queryKey: ['statuses'],
         queryFn: () => fetch('/api/status').then((r) => r.json()),
         select: (data: Array<{ id: number; status: string; color: string }>) =>
-            data.map((s) => ({ id: s.id, name: s.status }))
+            data.map((s) => ({ id: s.id, name: s.status, color: s.color || '#6b7280' }))
     }) as { data: SelectOption[] | undefined }
 
     const { data: priorities = [] } = useQuery({
@@ -292,7 +330,7 @@ export default function CustomerDetailPage() {
         queryFn: () => fetch('/api/priority').then((r) => r.json()),
         select: (
             data: Array<{ id: number; priority: string; color: string }>
-        ) => data.map((p) => ({ id: p.id, name: p.priority }))
+        ) => data.map((p) => ({ id: p.id, name: p.priority, color: p.color || '#6b7280' }))
     }) as { data: SelectOption[] | undefined }
 
     const { data: users = [] } = useQuery({
@@ -399,6 +437,29 @@ export default function CustomerDetailPage() {
         onError: (error: Error) => toast.error(error.message)
     })
 
+    const classificationMutation = useMutation({
+        mutationFn: async (data: Partial<Pick<CustomerDetail, 'statusId' | 'priorityId'>>) => {
+            const res = await fetch(`/api/customers/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+            if (!res.ok) {
+                const error = await res.json()
+                throw new Error(error.error || 'No se pudo actualizar la clasificación')
+            }
+        },
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['customer', id] }),
+                queryClient.invalidateQueries({ queryKey: ['customers'] }),
+                queryClient.invalidateQueries({ queryKey: ['logs', id] })
+            ])
+            toast.success('Clasificación actualizada')
+        },
+        onError: (error: Error) => toast.error(error.message)
+    })
+
     const deleteMutation = useMutation({
         mutationFn: async () => {
             const res = await fetch(`/api/customers/${id}`, {
@@ -433,6 +494,9 @@ export default function CustomerDetailPage() {
             email: customer.email,
             phone: customer.phone,
             travelTime: customer.travelTime,
+            city: customer.city || '',
+            budget: customer.budget || '',
+            educationLevel: customer.educationLevel || '',
             country: customer.country || '',
             statusId: String(customer.statusId),
             priorityId: String(customer.priorityId),
@@ -471,7 +535,25 @@ export default function CustomerDetailPage() {
                     <ArrowLeft size={16} />
                 </Button>
                 <div className='flex-1'>
-                    <h1 className='text-xl font-medium'>{customer.name}</h1>
+                    <div className='flex items-center gap-2'>
+                        <h1 className='text-xl font-medium'>{customer.name}</h1>
+                        <Button
+                            type='button'
+                            variant='ghost'
+                            size='icon-sm'
+                            aria-label='Copiar nombre'
+                            title='Copiar nombre'
+                            onClick={async () => {
+                                try {
+                                    await navigator.clipboard.writeText(customer.name)
+                                    toast.success('Nombre copiado al portapapeles')
+                                } catch {
+                                    toast.error('No se pudo copiar el nombre')
+                                }
+                            }}>
+                            <Copy size={14} />
+                        </Button>
+                    </div>
                     <p className='text-sm text-muted-foreground'>
                         Cliente #{customer.id}
                     </p>
@@ -580,6 +662,18 @@ export default function CustomerDetailPage() {
                                 {customer.country || 'No especificado'}
                             </p>
                         </div>
+                        <div>
+                            <p className='text-xs font-medium uppercase tracking-wider text-muted-foreground'>Ciudad</p>
+                            <p className='break-words text-sm'>{customer.city || 'No especificado'}</p>
+                        </div>
+                        <div>
+                            <p className='text-xs font-medium uppercase tracking-wider text-muted-foreground'>Presupuesto</p>
+                            <p className='break-words text-sm'>{customer.budget || 'No especificado'}</p>
+                        </div>
+                        <div>
+                            <p className='text-xs font-medium uppercase tracking-wider text-muted-foreground'>Nivel educativo</p>
+                            <p className='break-words text-sm'>{customer.educationLevel || 'No especificado'}</p>
+                        </div>
                     </CardContent>
                 </Card>
 
@@ -592,32 +686,69 @@ export default function CustomerDetailPage() {
                             <p className='text-xs font-medium uppercase tracking-wider text-muted-foreground'>
                                 Estado
                             </p>
-                            <div className='mt-1 flex items-center gap-2'>
-                                <ColorDot
-                                    color={customer.statusColor || '#6b7280'}
-                                />
-                                <span
-                                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                                        customer.statusIsActive
-                                            ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
-                                            : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
-                                    }`}>
-                                    {customer.statusName || 'Desconocido'}
-                                </span>
-                            </div>
+                            <Select
+                                value={String(customer.statusId)}
+                                disabled={classificationMutation.isPending || statuses.length === 0}
+                                onValueChange={(value) => {
+                                    if (value && Number(value) !== customer.statusId) {
+                                        classificationMutation.mutate({ statusId: Number(value) })
+                                    }
+                                }}>
+                                <SelectTrigger aria-label='Cambiar estado' className='mt-1 w-full text-foreground'>
+                                    <SelectValue>
+                                        <span className='flex items-center gap-2'>
+                                            <ColorDot color={customer.statusColor || '#6b7280'} />
+                                            {customer.statusName || 'Desconocido'}
+                                        </span>
+                                    </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {statuses.map((option) => (
+                                            <SelectItem key={option.id} value={String(option.id)} className='text-foreground'>
+                                                <span className='flex items-center gap-2'>
+                                                    <ColorDot color={option.color || '#6b7280'} />
+                                                    {option.name}
+                                                </span>
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
                         </div>
                         <div>
                             <p className='text-xs font-medium uppercase tracking-wider text-muted-foreground'>
                                 Prioridad
                             </p>
-                            <div className='mt-1 flex items-center gap-2'>
-                                <ColorDot
-                                    color={customer.priorityColor || '#6b7280'}
-                                />
-                                <span className='inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'>
-                                    {customer.priorityName || 'Desconocido'}
-                                </span>
-                            </div>
+                            <Select
+                                value={String(customer.priorityId)}
+                                disabled={classificationMutation.isPending || priorities.length === 0}
+                                onValueChange={(value) => {
+                                    if (value && Number(value) !== customer.priorityId) {
+                                        classificationMutation.mutate({ priorityId: Number(value) })
+                                    }
+                                }}>
+                                <SelectTrigger aria-label='Cambiar prioridad' className='mt-1 w-full text-foreground'>
+                                    <SelectValue>
+                                        <span className='flex items-center gap-2'>
+                                            <ColorDot color={customer.priorityColor || '#6b7280'} />
+                                            {customer.priorityName || 'Desconocido'}
+                                        </span>
+                                    </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {priorities.map((option) => (
+                                            <SelectItem key={option.id} value={String(option.id)} className='text-foreground'>
+                                                <span className='flex items-center gap-2'>
+                                                    <ColorDot color={option.color || '#6b7280'} />
+                                                    {option.name}
+                                                </span>
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
                         </div>
                         <div>
                             <p className='text-xs font-medium uppercase tracking-wider text-muted-foreground'>
@@ -700,6 +831,9 @@ export default function CustomerDetailPage() {
                     <QuotationCard customerId={customer.id} />
                 </div>
                 <div className='md:col-span-2'>
+                    <CustomerPaymentSummary customerId={customer.id} />
+                </div>
+                <div className='md:col-span-2'>
                     <CustomerNotesTasks customerId={customer.id} />
                 </div>
                 <div className='md:col-span-2'>
@@ -747,17 +881,7 @@ export default function CustomerDetailPage() {
                                                 )}
                                                 <span className='text-xs text-muted-foreground'>
                                                     {log.createdAt
-                                                        ? new Date(
-                                                              log.createdAt
-                                                          ).toLocaleString(
-                                                              'es',
-                                                              {
-                                                                  dateStyle:
-                                                                      'short',
-                                                                  timeStyle:
-                                                                      'short'
-                                                              }
-                                                          )
+                                                        ? formatHistoryDate(log.createdAt)
                                                         : ''}
                                                 </span>
                                             </div>
@@ -793,7 +917,7 @@ export default function CustomerDetailPage() {
             </div>
 
             <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-                <DialogContent className='max-h-[90vh] sm:max-w-lg overflow-y-auto'>
+                <DialogContent className='max-h-[90vh] sm:max-w-3xl overflow-y-auto'>
                     <DialogHeader>
                         <DialogTitle>Editar cliente</DialogTitle>
                         <DialogDescription>
@@ -803,7 +927,7 @@ export default function CustomerDetailPage() {
                     <form
                         onSubmit={form.handleSubmit(onSubmit)}
                         className='grid gap-4'>
-                        <FieldGroup>
+                        <FieldGroup className='grid grid-cols-1 items-start gap-4 sm:grid-cols-2'>
                             <Controller
                                 name='name'
                                 control={form.control}
@@ -949,6 +1073,72 @@ export default function CustomerDetailPage() {
                                                 </SelectGroup>
                                             </SelectContent>
                                         </Select>
+                                    </Field>
+                                )}
+                            />
+                            <Controller
+                                name='city'
+                                control={form.control}
+                                render={({ field, fieldState }) => (
+                                    <Field data-invalid={fieldState.invalid}>
+                                        <FieldLabel htmlFor='customer-city'>
+                                            Ciudad (opcional)
+                                        </FieldLabel>
+                                        <Input
+                                            {...field}
+                                            value={field.value ?? ''}
+                                            id='customer-city'
+                                            placeholder='Ej. San José'
+                                            maxLength={250}
+                                            aria-invalid={fieldState.invalid}
+                                        />
+                                        {fieldState.invalid && (
+                                            <FieldError errors={[fieldState.error]} />
+                                        )}
+                                    </Field>
+                                )}
+                            />
+                            <Controller
+                                name='budget'
+                                control={form.control}
+                                render={({ field, fieldState }) => (
+                                    <Field data-invalid={fieldState.invalid}>
+                                        <FieldLabel htmlFor='customer-budget'>
+                                            Presupuesto (opcional)
+                                        </FieldLabel>
+                                        <Input
+                                            {...field}
+                                            value={field.value ?? ''}
+                                            id='customer-budget'
+                                            placeholder='Ej. 5.000 USD'
+                                            maxLength={250}
+                                            aria-invalid={fieldState.invalid}
+                                        />
+                                        {fieldState.invalid && (
+                                            <FieldError errors={[fieldState.error]} />
+                                        )}
+                                    </Field>
+                                )}
+                            />
+                            <Controller
+                                name='educationLevel'
+                                control={form.control}
+                                render={({ field, fieldState }) => (
+                                    <Field data-invalid={fieldState.invalid}>
+                                        <FieldLabel htmlFor='customer-educationLevel'>
+                                            Nivel educativo (opcional)
+                                        </FieldLabel>
+                                        <Input
+                                            {...field}
+                                            value={field.value ?? ''}
+                                            id='customer-educationLevel'
+                                            placeholder='Ej. Bachillerato universitario'
+                                            maxLength={250}
+                                            aria-invalid={fieldState.invalid}
+                                        />
+                                        {fieldState.invalid && (
+                                            <FieldError errors={[fieldState.error]} />
+                                        )}
                                     </Field>
                                 )}
                             />
@@ -1101,7 +1291,7 @@ export default function CustomerDetailPage() {
                                     )}
                                 />
                             )}
-                            <Field>
+                            <Field className='sm:col-span-2'>
                                 <FieldLabel>Etiquetas</FieldLabel>
                                 <TagSelect
                                     options={tagOptions}
